@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Risk{% endblock %}
+{% block body %}
+<h1>Risk</h1>
+<p class="lead">Where the active pot stands against each limit. All amounts are in pounds. US positions are valued at today’s pound/dollar rate.</p>
+
+<div class="grid">
+  <div class="tile"><div class="k">Active pot value</div><div class="v">{{ pot.equity|gbp(0) }}</div><div class="s">Started at {{ pot.start|gbp(0) }}; realised profit {{ pot.realised|gbp(0) }}</div></div>
+  <div class="tile"><div class="k">Invested</div><div class="v">{{ (pot.invested / pot.equity * 100 if pot.equity else 0)|pct }}</div><div class="s">Limit {{ lim.max_invested|pct(0, 100) }} · {{ pot.invested|gbp(0) }} of {{ (pot.equity * lim.max_invested)|gbp(0) }}</div></div>
+  <div class="tile"><div class="k">Largest position</div><div class="v">{{ (biggest / pot.equity * 100 if pot.equity else 0)|pct }}</div><div class="s">Limit {{ lim.max_position|pct(0, 100) }} ({{ (pot.equity * lim.max_position)|gbp(0) }})</div></div>
+  <div class="tile"><div class="k">Today against the daily loss limit</div><div class="v {{ 'down' if day_move < 0 }}">{{ day_move|pct(2, 100, true) }}</div><div class="s">Limit -{{ lim.daily_loss_limit|pct(0, 100) }} · {{ ((lim.daily_loss_limit + day_move) * 100)|pct(2) }} of room left</div></div>
+  <div class="tile"><div class="k">Below the peak</div><div class="v {{ 'down' if drop < 0 }}">{{ drop|pct(1, 100) }}</div><div class="s">Kill switch at -{{ lim.kill_switch_drawdown|pct(0, 100) }} · peak {{ peak|gbp(0) }}</div></div>
+  <div class="tile"><div class="k">Risk per new trade</div><div class="v">{{ (pot.equity * lim.risk_per_trade)|gbp(0) }}</div><div class="s">{{ lim.risk_per_trade|pct(1, 100) }} of the active pot</div></div>
+</div>
+
+<div class="card">
+  <h2>Kill switch</h2>
+  {% if killed %}
+  <p>The kill switch is <b>on</b>. No new ideas will be produced. Existing stop-losses on eToro still protect open positions. Before switching back on, look at the Trades and Patterns pages and ask what went wrong.</p>
+  <form method="post" action="/actions/kill-reset"><button class="danger">I have reviewed it: switch ideas back on</button></form>
+  {% else %}<p>Off. It trips automatically if the active pot falls {{ lim.kill_switch_drawdown|pct(0, 100) }} below its peak, and then stays on until you reset it here.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Vetoed ideas</h2>
+  {% if vetoes %}
+  <div class="scroll"><table>
+    <tr><th>Day</th><th>Ticker</th><th>Why it was blocked</th></tr>
+    {% for v in vetoes %}<tr><td>{{ v.day }}</td><td>{{ v.ticker }}</td><td>{{ v.reason }}</td></tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="muted">No vetoes recorded yet.</p>{% endif %}
+</div>
+{% endblock %}

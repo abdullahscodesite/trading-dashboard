@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Intraday charts{% endblock %}
+{% block body %}
+<h1>Intraday chart: {{ ticker }}</h1>
+<p class="lead">5-minute closes and VWAP for one session (New York time). When there was a signal or an alert, its stop and target are drawn as flat lines and the entry is marked.</p>
+<form class="filters" method="get" action="/day/chart">
+  <label>Ticker <select name="ticker" onchange="this.form.submit()">{% for t in tickers %}<option {{ 'selected' if t == ticker }}>{{ t }}</option>{% endfor %}</select></label>
+  <label>Day <select name="day" onchange="this.form.submit()">{% for d in days|reverse %}<option {{ 'selected' if d == day }}>{{ d }}</option>{% endfor %}</select></label>
+</form>
+<div class="card">
+  {% if chart %}{{ chart }}{% else %}<p class="muted">No intraday bars saved for {{ ticker }} yet.</p>{% endif %}
+  {% if snap %}<p class="small muted" style="margin-top:8px">Opening range (15 min) {{ snap.or_low|money }} – {{ snap.or_high|money }} · pre-market high {{ snap.pm_high|money }} · gap {{ (snap.gap * 100)|pct(2, 1, true) if snap.gap is not none else 'n/a' }} · intraday ATR {{ (snap.atr_pct * 100)|pct(2) if snap.atr_pct is not none else 'n/a' }} of the price per bar</p>{% endif %}
+</div>
+<div class="card">
+  <h2>Entries, stops and targets</h2>
+  {% if trades %}
+  <div class="scroll"><table>
+    <tr><th>What</th><th>Setup</th><th class="n">Entry</th><th class="n">Stop</th><th class="n">Target</th><th>Result</th><th>Alert</th></tr>
+    {% for x in trades %}
+    <tr><td>{{ x.src }}</td><td>{{ x.setup }}</td><td class="n">{{ x.entry|money }}</td><td class="n">{{ x.stop|money }}</td><td class="n">{{ x.target|money }}</td>
+      <td>{{ x.status }}{% if x.result_r is not none %} ({{ '%+.2f'|format(x.result_r) }}R after costs){% endif %}</td>
+      <td class="small">{% if x.src == 'alert' %}{{ 'sent' if x.sent else 'held back: ' ~ (x.held_back or '') }}{% else %}{{ x.why_not or 'passed every rule' }}{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">No signals for {{ ticker }} on {{ day }}.</p>{% endif %}
+</div>
+{% endblock %}

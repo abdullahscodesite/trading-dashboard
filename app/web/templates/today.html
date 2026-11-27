@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% from "_plan.html" import buy_plan %}
+{% block title %}Today{% endblock %}
+{% block body %}
+<h1>Should I invest today?</h1>
+<p class="lead">{% if L.run %}Based on prices up to the US close on {{ L.run.day }}. The answer is updated once a day, after the US market closes ({{ fresh.next_update }} next).{% else %}No analysis has run yet.{% endif %}</p>
+
+<div class="card answer {{ cls }}">
+  <div class="big">{{ answer }}</div>
+  <p>{{ headline }}</p>
+  {% if reasons %}<ul class="plain">{% for r in reasons %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+  {% if not L.run %}<form method="post" action="/actions/run-daily"><button>Run the analysis now</button> <span class="muted small">Takes about a minute.</span></form>{% endif %}
+</div>
+
+<div class="card">
+  <h2>What to do</h2>
+  {% if not todo.buy and not todo.sell and not todo.fix %}
+  <p><b>Nothing to do.</b> No new buys{% if positions %}, and no open position needs selling{% endif %}. Check again after {{ fresh.next_update }}.</p>
+  {% else %}
+  <ul class="plain todo">
+    {% for p in todo.sell %}<li><span class="pill exit">SELL</span> <b>{{ p.symbol }}</b>: {{ p.plan.today_text if p.plan.today == 'sell' else (p.review.reasons|loads)[0] }}</li>{% endfor %}
+    {% for p in todo.fix %}<li><span class="pill wait">FIX</span> <b>{{ p.symbol }}</b>: {{ p.plan.today_text }}</li>{% endfor %}
+    {% for p in todo.buy %}<li><span class="pill invest">BUY</span> <b>{{ p.ticker }}</b> on {{ p.buy_day }} after {{ p.open_time }}, only between {{ p.entry_low|money }} and {{ p.entry_high|money }}: {{ p.amount|gbp(0) }}. Full plan below.</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if positions and not todo.sell %}<p class="small muted">Open positions: hold them. Their stop-losses and take-profits on eToro close them automatically; sell-by dates are in the table below.</p>{% endif %}
+</div>
+
+{% for p in plans %}{{ buy_plan(p) }}{% endfor %}
+
+<div class="grid">
+  <div class="tile"><div class="k">Account value</div><div class="v">{{ L.account.total|gbp }}</div>
+    <div class="s">Started at {{ L.account.start|gbp }}</div></div>
+  <div class="tile"><div class="k">Change since the previous close</div>
+    <div class="v {{ 'up' if day_change and day_change > 0 else 'down' if day_change and day_change < 0 }}">{{ day_change|gbp if day_change is not none else 'n/a' }}</div>
+    <div class="s">{% if day_change is none %}Needs two days of records{% else %}Whole account{% endif %}</div></div>
+  <div class="tile"><div class="k">Cash</div><div class="v">{{ L.account.cash_pct|pct }}</div>
+    <div class="s">{{ L.account.cash|gbp }}</div></div>
+  <div class="tile"><div class="k">Active pot</div><div class="v">{{ L.pot.equity|gbp(0) }}</div>
+    <div class="s">{{ (L.pot.invested / L.pot.equity * 100 if L.pot.equity else 0)|pct }} invested, limit {{ L.limits.max_invested|pct(0, 100) }}</div></div>
+</div>
+
+<div class="card">
+  <h2>Open positions: when each one gets sold</h2>
+  {% if positions %}
+  <div class="scroll"><table>
+    <tr><th>Ticker</th><th class="n">Bought at</th><th class="n">Last close</th><th class="n">Profit (£)</th><th class="n">Stop-loss</th><th class="n">Take-profit</th><th>Sell by</th><th>Today</th></tr>
+    {% for p in positions %}
+    <tr><td><a href="/history?ticker={{ p.symbol }}">{{ p.symbol }}</a><div class="small muted">{{ p.pot }}</div></td>
+      <td class="n">{{ p.open_rate|money(p.sign) }}</td><td class="n">{{ p.price|money(p.sign) }}</td>
+      <td class="n {{ 'up' if p.pnl and p.pnl > 0 else 'down' if p.pnl and p.pnl < 0 }}">{{ p.pnl|gbp }}<div class="small">{{ p.pnl_pct|pct(1, 1, true) }}</div></td>
+      <td class="n">{{ p.stop_loss|money(p.sign) }}</td><td class="n">{{ p.take_profit|money(p.sign) }}</td>
+      <td>{% if p.plan.sell_day %}{{ p.plan.sell_day }}<div class="small muted">{{ p.plan.days_left }} trading day{{ '' if p.plan.days_left == 1 else 's' }} left; sell before {{ p.plan.deadline }}</div>{% elif p.pot == 'core' %}<span class="muted">Long-term</span>{% else %}<span class="muted">Not set</span>{% endif %}</td>
+      <td><span class="pill {{ 'exit' if p.plan.today == 'sell' else 'wait' if p.plan.today == 'fix' else 'hold' }}">{{ 'SELL' if p.plan.today == 'sell' else 'FIX' if p.plan.today == 'fix' else 'HOLD' }}</span>
+        <div class="small muted">{{ p.plan.today_text }}</div>
+        {% if p.review and p.review.action != 'hold' and p.plan.today != 'sell' %}<div class="small">Review: <b>{{ p.review.action|upper }}</b>, {{ (p.review.reasons|loads)[0] }}</div>{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">No open positions. Everything is in cash.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Your account against doing nothing</h2>
+  {% if chart %}{{ chart }}
+  <p class="muted small">Lazy portfolio: the same starting money dripped into two index ETFs in 12 monthly buys. S&amp;P 500 ETF: all of it bought on day one. Both after costs.</p>
+  {% else %}<p class="muted">This chart appears after the daily analysis has run on at least two days.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Data status</h2>
+  <ul class="plain">{% for lvl, text in fresh['items'] %}<li><span class="pill {{ 'good' if lvl == 'ok' else 'wait' if lvl == 'warn' else 'bad' }}">{{ 'up to date' if lvl == 'ok' else 'check' if lvl == 'warn' else 'problem' }}</span> {{ text }}</li>{% endfor %}</ul>
+  <p class="small muted" style="margin-top:8px">Next daily analysis: {{ fresh.next_update }} (16:30 in New York, after the US market closes).</p>
+</div>
+
+<div class="card">
+  <h2>Scheduled events in the next 7 days</h2>
+  {% if events %}<ul class="plain">{% for e in events %}<li>{{ e.day }}: {{ e.title }}</li>{% endfor %}</ul>
+  {% else %}<p class="muted">None on the calendar.</p>{% endif %}
+</div>
+{% endblock %}

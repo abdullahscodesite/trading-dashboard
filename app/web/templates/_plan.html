@@ -1,0 +1,38 @@
+{% macro buy_plan(p, show_why=true) %}
+<div class="card plan">
+  <h2>BUY {{ p.ticker }} <span class="muted">· {{ p.name or '' }}</span>
+    <span class="pill invest">{{ p.setup }}</span>
+    <span class="pill {{ 'good' if p.risk_level == 'low' else p.risk_level }}">{{ p.risk_level }} risk</span>
+    <span class="pill">score {{ '%.0f'|format(p.score) }}/100</span></h2>
+
+  <ol class="steps">
+    <li><b>When to buy.</b> On <b>{{ p.buy_day }}</b>, just after the US market opens at <b>{{ p.open_time }}</b> your time.
+      Look at the share price first and buy only if it is between <b>{{ p.entry_low|money }}</b> and <b>{{ p.entry_high|money }}</b>.
+      If it is outside that range, or it is already past {{ p.last_buy_time }}, skip this idea. Do not chase it.</li>
+    <li><b>How much.</b> Invest <b>{{ p.amount|gbp(0) }}</b>, about {{ '%.2f'|format(p.units) }} shares.
+      Real shares, no leverage (x1). If the stop-loss is hit you lose about <b>{{ p.risk|gbp(0) }}</b>.</li>
+    <li><b>Set both of these in the same order on eToro.</b>
+      <ul class="plain">
+        <li>Stop-loss: <b>{{ '%.1f'|format(p.stop_pct) }}% below</b> the price you pay (about {{ p.stop|money }} a share at the last close).</li>
+        <li>Take-profit: <b>{{ '%.1f'|format(p.target_pct) }}% above</b> the price you pay (about {{ p.target|money }} a share at the last close).</li>
+      </ul></li>
+    <li><b>When to sell.</b> Whichever of these happens first:
+      <div class="scroll"><table class="compact">
+        <tr><td>The price falls to the stop-loss</td><td>eToro sells it for you</td><td class="n down">about −{{ p.risk|gbp(0) }}</td></tr>
+        <tr><td>The price rises to the take-profit</td><td>eToro sells it for you</td><td class="n up">about +{{ p.reward|gbp(0) }}</td></tr>
+        <tr><td>Neither by <b>{{ p.sell_day }}</b></td><td>You sell it by hand before <b>{{ p.sell_deadline }}</b> your time (the US market closes at {{ p.close_time }})</td><td class="n">whatever it is then</td></tr>
+        <tr><td>The Today page says <b>SELL</b> for it</td><td>You sell it that day</td><td class="n">checked every evening</td></tr>
+      </table></div></li>
+    <li><b>Record it.</b> After buying, press the button below and enter the units and price you actually got.
+      The dashboard then tracks the stop, the target and the sell-by date for you.</li>
+  </ol>
+  {% if show_why %}
+  <details><summary>Why this idea, and when not to buy</summary>
+    <p style="margin-top:8px">{{ p.reason }}</p>
+    <p><b>Don’t buy if</b> {{ p.dont }}.</p>
+  </details>
+  {% endif %}
+  <p style="margin-top:12px"><a class="button" href="/trades?idea={{ p.id }}#record">I bought it: record it</a>
+    <a class="button quiet" href="/history?ticker={{ p.ticker }}">Chart and history</a></p>
+</div>
+{% endmacro %}

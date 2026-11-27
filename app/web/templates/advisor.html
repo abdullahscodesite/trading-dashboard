@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Ask the advisor{% endblock %}
+{% block body %}
+<h1>Ask the advisor</h1>
+<p class="lead">Ask in your own words, or tap a question. Answers use the dashboard’s live data and the backtest. This is a rule-based assistant, not a chatbot: it recognises the topic of your question and fills in prepared answers with real numbers. Research, not a guarantee.</p>
+
+<div class="tabs">
+  <a href="/advisor?mode=short" class="{{ 'on' if mode == 'short' }}">Short-term trades<span>days to weeks</span></a>
+  <a href="/advisor?mode=long" class="{{ 'on' if mode == 'long' }}">Long-term investing<span>years</span></a>
+</div>
+
+<div class="card chat">
+  {% for q, blocks in chat %}
+  <div class="msg you" {% if loop.last %}id="last"{% endif %}>{{ q }}</div>
+  <div class="msg bot">
+    {% for b in blocks %}
+      {% if b[0] == 'b' %}<p class="headline">{{ b[1] }}</p>
+      {% elif b[0] == 'p' %}<p>{{ b[1] }}</p>
+      {% elif b[0] == 'ul' %}<ul class="plain">{% for item in b[1] %}<li>{{ item }}</li>{% endfor %}</ul>
+      {% elif b[0] == 'table' %}<div class="scroll"><table class="compact"><tr>{% for h in b[1] %}<th>{{ h }}</th>{% endfor %}</tr>
+        {% for row in b[2] %}<tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</table></div>
+      {% endif %}
+    {% endfor %}
+  </div>
+  {% endfor %}
+
+  <form method="post" action="/advisor" class="ask">
+    <input type="hidden" name="mode" value="{{ mode }}">
+    <input name="q" placeholder="{{ 'e.g. What stop-loss for AAPL?' if mode == 'short' else 'e.g. How long should I invest for?' }}" autocomplete="off" autofocus>
+    <button>Ask</button>
+  </form>
+  <div class="chips">
+    {% for sgt in suggestions %}
+    <form method="post" action="/advisor" class="inline"><input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="q" value="{{ sgt }}"><button class="chip">{{ sgt }}</button></form>
+    {% endfor %}
+    <form method="post" action="/advisor" class="inline"><input type="hidden" name="mode" value="{{ mode }}"><input type="hidden" name="clear" value="1"><button class="chip quiet">Clear</button></form>
+  </div>
+</div>
+{% endblock %}

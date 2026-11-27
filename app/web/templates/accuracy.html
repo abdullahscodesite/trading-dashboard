@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Accuracy{% endblock %}
+{% macro val(b, p) %}{% set x = b[p] %}{% if not x %}<span class="muted">n/a</span>{% elif b.bot in ('alerts', 'daytrade') and x.expectancy_r is not none %}{{ '%+.2f'|format(x.expectancy_r) }}R<div class="small muted">win {{ x.rate|pct(0) }}, {{ x.n }} checked</div>{% elif x.rate is not none %}{{ x.rate|pct(0) }}<div class="small muted">{{ x.n }} checked</div>{% else %}<span class="muted">none yet</span>{% endif %}{% endmacro %}
+{% block body %}
+<h1>Accuracy</h1>
+<p class="lead">Every 4 trading days each bot is checked against what actually happened afterwards and compared with its backtest. The light is based on the since-launch numbers: <span class="pill good">green</span> on track, <span class="pill wait">amber</span> below the backtest, <span class="pill bad">red</span> clearly below it (its alerts are paused until you switch them back on), <span class="pill">grey</span> fewer than {{ min_trust }} predictions, too few to trust.</p>
+<form method="post" action="/actions/run-accuracy" style="margin-bottom:14px"><button class="quiet">Run the accuracy report now</button></form>
+
+{% if not latest %}<div class="card"><p class="muted">No report yet. The first one runs after the next daily analysis.</p></div>{% else %}
+<div class="card answer {{ 'no' if 'Red' in latest.verdict or 'Amber' in latest.verdict else 'yes' if 'Green' in latest.verdict else '' }}">
+  <div class="big">{{ latest.verdict.split(':')[0] }}</div>
+  <p>{{ latest.verdict.split(':', 1)[1] if ':' in latest.verdict else '' }} Report of {{ latest.today }}; this period {{ latest.periods.this[0] }} to {{ latest.periods.this[1] }}.</p>
+</div>
+
+<div class="card">
+  <h2>Every bot</h2>
+  <div class="scroll"><table>
+    <tr><th>Bot</th><th>Light</th><th class="n">This period</th><th class="n">Previous period</th><th class="n">Since launch</th><th class="n">Backtest</th><th>What is measured</th></tr>
+    {% for b in latest.bots %}
+    <tr><td><b>{{ b.name }}</b></td>
+      <td><span class="pill {{ {'green': 'good', 'amber': 'wait', 'red': 'bad'}.get(b.light, '') }}">{{ 'too few to trust' if b.light == 'grey' else b.light }}</span></td>
+      <td class="n">{{ val(b, 'this') }}</td><td class="n">{{ val(b, 'previous') }}</td><td class="n">{{ val(b, 'launch') }}</td>
+      <td class="n">{% if b.bot in ('alerts', 'daytrade') and b.backtest_mean is not none %}{{ '%+.2f'|format(b.backtest_mean) }}R<div class="small muted">win {{ b.backtest_rate|pct(0) }}</div>{% else %}{{ b.backtest_rate|pct(0) if b.backtest_rate is not none else 'n/a' }}{% endif %}</td>
+      <td class="small muted">{{ b.backtest_source }}{% if b.extra and b.extra.hit_rate_5d is not none %}; 5-day hit rate {{ b.extra.hit_rate_5d|pct(0) }}{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+</div>
+
+{% for b in latest.bots if b.per_setup %}
+<div class="card"><h2>{{ b.name }}: by setup type</h2>
+  <div class="scroll"><table class="compact"><tr><th>Setup</th><th class="n">Checked</th><th class="n">Live win rate</th><th class="n">Live per trade</th><th class="n">Backtest win rate</th><th class="n">Backtest per trade</th></tr>
+  {% for s in b.per_setup %}<tr><td>{{ s.setup }}</td><td class="n">{{ s.n }}</td><td class="n">{{ s.win_rate|pct if s.win_rate is not none else 'n/a' }}</td><td class="n">{{ ('%+.2fR'|format(s.expectancy_r)) if s.expectancy_r is not none else 'n/a' }}</td><td class="n">{{ s.backtest_win_rate|pct if s.backtest_win_rate is not none else 'n/a' }}</td><td class="n">{{ ('%+.2fR'|format(s.backtest_expectancy_r)) if s.backtest_expectancy_r is not none else 'n/a' }}</td></tr>{% endfor %}
+  </table></div></div>
+{% endfor %}
+
+<div class="card">
+  <h2>Over time</h2>
+  {% for b in latest.bots %}{% if charts_by_bot.get(b.bot) %}<h3>{{ b.name }}</h3>{{ charts_by_bot[b.bot] }}{% endif %}{% endfor %}
+  {% if not charts_by_bot %}<p class="muted">The charts appear from the second report on ({{ reps|length }} so far).</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>What changed since the last report</h2>
+  <ul class="plain">{% for c in latest.changes %}<li>{{ c }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+{% if paused_bots %}
+<div class="card"><h2>Paused by a red light</h2>
+  <ul class="plain">{% for b in paused_bots %}<li>{{ b }} <form class="inline" method="post" action="/actions/unpause"><input type="hidden" name="item" value="bot:{{ b }}"><button class="quiet">Switch back on</button></form></li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% endblock %}

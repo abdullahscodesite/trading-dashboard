@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Agent log{% endblock %}
+{% block body %}
+<h1>Agent log</h1>
+<p class="lead">Everything the agents said to each other, newest first. Times are UTC.</p>
+<form class="filters" method="get" action="/log">
+  <label>From <select name="sender" onchange="this.form.submit()"><option value="">Everyone</option>{% for x in senders %}<option {{ 'selected' if x == sender }}>{{ x }}</option>{% endfor %}</select></label>
+</form>
+<div class="card">
+  {% if messages %}
+  <div class="scroll"><table>
+    <tr><th>When</th><th>From</th><th>To</th><th>Subject</th><th>Message</th></tr>
+    {% for m in messages %}<tr><td class="small">{{ m.at|when }}</td><td>{{ m.sender }}</td><td>{{ m.recipient }}</td><td>{{ m.topic }}</td><td class="small">{{ m.body }}</td></tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="muted">Nothing yet.</p>{% endif %}
+</div>
+{% endblock %}

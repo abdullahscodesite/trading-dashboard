@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_plan.html" import buy_plan %}
+{% block title %}Shortlist{% endblock %}
+{% block body %}
+<h1>Shortlist</h1>
+<p class="lead">Short-term candidates (days to a few weeks), ranked. “Buy idea” passed every check. “Blocked” had a setup but was vetoed. “Watching” is in an uptrend with no setup yet. This is research, not a guarantee: in the backtest fewer than half of these trades made money.</p>
+{% if not rows %}<div class="card"><p class="muted">Nothing to show yet. Run the daily analysis from the Today page.</p></div>{% endif %}
+{% for r in rows %}
+{% if r.plan %}{{ buy_plan(r.plan) }}{% else %}
+<div class="card">
+  <h2>{{ loop.index }}. {{ r.ticker }} <span class="muted">· {{ r.name }}</span>
+    <span class="pill {{ 'invest' if r.status == 'Buy idea' else 'avoid' if r.status == 'Blocked' else 'wait' }}">{{ r.status }}</span>
+    <span class="pill {{ 'good' if r.risk_level == 'low' else r.risk_level }}">{{ r.risk_level }} risk</span></h2>
+  <div class="grid">
+    <div class="tile"><div class="k">Entry zone</div><div class="v">{{ r.entry_low|money }} – {{ r.entry_high|money }}</div><div class="s">Last close {{ r.ref_price|money }}</div></div>
+    <div class="tile"><div class="k">Stop-loss</div><div class="v">{{ r.stop|money }}</div><div class="s">{{ ((r.stop / r.ref_price - 1) * 100)|pct(1, 1, true) }}</div></div>
+    <div class="tile"><div class="k">Take-profit</div><div class="v">{{ r.target|money }}</div><div class="s">{{ ((r.target / r.ref_price - 1) * 100)|pct(1, 1, true) }}</div></div>
+    <div class="tile"><div class="k">Score</div><div class="v">{{ '%.0f'|format(r.score) }}/100</div><div class="s">{{ r.setup or 'no setup' }}</div></div>
+    {% if r.amount %}<div class="tile"><div class="k">Amount</div><div class="v">{{ r.amount|gbp(0) }}</div><div class="s">About {{ '%.2f'|format(r.units) }} shares; a stop-out costs about {{ r.risk|gbp(0) }}</div></div>{% endif %}
+  </div>
+  <p><b>Why it is on the list:</b> {{ r.why }}</p>
+  <p><b>{{ r.dont }}</b></p>
+  {% if r.status == 'Buy idea' %}<a class="button" href="/trades?idea={{ r.id }}#record">I placed this trade: record it</a>{% endif %}
+  <a class="button quiet" href="/history?ticker={{ r.ticker }}">Chart and history</a>
+</div>
+{% endif %}
+{% endfor %}
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Patterns{% endblock %}
+{% block body %}
+<h1>Patterns</h1>
+<p class="lead">What the Pattern Agent has learned. The two sources are kept apart: simulated trades from the backtest, and the real trades you record. A pattern only “holds up” if it is clear in the first 70% of trades and points the same way in the last 30%.</p>
+
+<div class="card">
+  <h2>From your own trades <span class="pill">{{ own.trades }} recorded</span></h2>
+  {% if exp.expectancy_warning %}<div class="banner">{{ exp.expectancy_warning }}</div>{% endif %}
+  {% if own.trades %}
+  <p>Expectancy after costs: {{ exp.expectancy|gbp }} per trade{% if exp.expectancy_r is not none %} ({{ '%.2f'|format(exp.expectancy_r) }}R){% endif %}.</p>
+  {{ own_bars }}
+  {% else %}<p class="muted">Nothing yet. This section fills in as you record closed trades on the Trades page. Until then, everything below comes from the backtest only.</p>{% endif %}
+</div>
+
+{% if bt %}
+<div class="card">
+  <h2>From the backtest <span class="pill">{{ bt.patterns.trades }} simulated trades</span></h2>
+  <p class="small muted">Stock list fixed as of January 2017. Average return per trade, first 70% of trades; hover a bar for the count.</p>
+  {{ bt_bars }}
+  <h3>Verdicts</h3>
+  <div class="scroll"><table>
+    <tr><th>Grouping</th><th>Value</th><th>Verdict</th><th class="n">First part: trades</th><th class="n">Average</th><th class="n">Won</th><th class="n">Second part: trades</th><th class="n">Average</th></tr>
+    {% for f in bt.patterns.findings if f.verdict in ('holds up', 'noise (did not repeat)') %}
+    <tr><td>{{ f.group }}</td><td>{{ f.value }}</td><td><span class="pill {{ 'good' if f.verdict == 'holds up' else 'bad' }}">{{ f.verdict }}</span> {{ f.direction }}</td>
+      <td class="n">{{ f.first_part.n }}</td><td class="n">{{ f.first_part.avg_return|pct(2, 1, true) }}</td><td class="n">{{ f.first_part.win_rate|pct(0) }}</td>
+      <td class="n">{{ f.second_part.n }}</td><td class="n">{{ f.second_part.avg_return|pct(2, 1, true) }}</td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="small muted">Read with care. “Holding period” is an outcome, not something you can choose in advance: trades that end within days are mostly the ones that hit their stop. With this many groupings tested, one or two will look meaningful by chance.</p>
+</div>
+{% else %}<div class="card"><p class="muted">Run the backtest to see patterns from simulated trades.</p></div>{% endif %}
+{% endblock %}

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in · Trading research</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="login card">
+  <h1>Trading research</h1>
+  {% if new %}
+  <p class="lead">First visit: choose a password for this dashboard (at least 8 characters). This is not your eToro password.</p>
+  {% else %}
+  <p class="lead">Enter your dashboard password.</p>
+  {% endif %}
+  {% if error %}<div class="banner bad">{{ error }}</div>{% endif %}
+  <form method="post" action="/login">
+    <label>Password <input type="password" name="password" required autofocus></label>
+    {% if new %}<label>Password again <input type="password" name="again" required></label>{% endif %}
+    <button>{{ 'Create password' if new else 'Log in' }}</button>
+  </form>
+</div>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Live watchlist{% endblock %}
+{% block body %}
+{% if market_open %}<meta http-equiv="refresh" content="60">{% endif %}
+<h1>Live watchlist</h1>
+<p class="lead">Updated every minute while the US market is open (this page reloads itself), from 5-minute bars. Prices in dollars, as eToro shows them. {% if watch.at %}Last scan {{ watch.at|when }} UTC for {{ watch.day }}.{% else %}No scan yet: it starts at 09:30 New York time ({{ '14:30' }} UK).{% endif %}</p>
+
+<div class="card">
+  {% if watch.rows %}
+  <div class="scroll"><table>
+    <tr><th>Ticker</th><th class="n">Price</th><th class="n">VWAP</th><th class="n">Rel. volume</th><th class="n">Gap</th><th class="n">Opening range (15 min)</th><th class="n">Pre-market high</th><th>Signal ({{ watch.config or 'no model' }})</th></tr>
+    {% for r in watch.rows %}
+    <tr><td><a href="/day/chart?ticker={{ r.ticker }}">{{ r.ticker }}</a></td>
+      <td class="n">{{ r.price|money }}</td>
+      <td class="n {{ 'up' if r.price and r.vwap and r.price > r.vwap else 'down' }}">{{ r.vwap|money }}<div class="small muted">{{ 'above' if r.price and r.vwap and r.price > r.vwap else 'below' }}</div></td>
+      <td class="n">{{ '%.1fx'|format(r.rvol) if r.rvol is not none else 'n/a' }}</td>
+      <td class="n {{ 'up' if r.gap and r.gap > 0 else 'down' if r.gap and r.gap < 0 }}">{{ (r.gap * 100)|pct(2, 1, true) if r.gap is not none else 'n/a' }}</td>
+      <td class="n">{{ r.or_low|money }} – {{ r.or_high|money }}</td>
+      <td class="n">{{ r.pm_high|money }}</td>
+      <td>{% if r.signal %}<span class="pill invest">{{ r.signal.setup }}</span> stop {{ r.signal.stop|money }}, target {{ r.signal.target|money }}{% if not r.signal.fresh %} <span class="muted small">(earlier today)</span>{% endif %}{% else %}<span class="muted">none</span>{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">Nothing yet. Tickers: {{ tickers|join(', ') }} (change them in Settings).</p>{% endif %}
+  <p class="small muted" style="margin-top:8px">VWAP: the day's average traded price, weighted by volume. Relative volume: volume so far today against the same time of day over the last 10 sessions. Gap: today's open against yesterday's close. A signal is not an alert: see <a href="/alerts">Alerts</a> for what was sent and why others were held back.</p>
+</div>
+{% endblock %}

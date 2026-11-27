@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Dashboard{% endblock %} · Trading research</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<div class="layout">
+<nav>
+  <div class="brand">Trading research</div>
+  <div class="demo">Advice only · demo account</div>
+  {% for href, label in pages %}
+  <a href="{{ href }}" class="{{ 'on' if here == href }}">{{ label }}</a>
+  {% if label in ('Shortlist', 'Trades', '· My day trades', 'Accuracy', 'Agent log') %}<hr>{% endif %}
+  {% endfor %}
+  <hr>
+  <a href="/logout">Log out</a>
+</nav>
+<main>
+  {% if paused %}<div class="banner">All new ideas are paused. Switch them back on in <a href="/settings">Settings</a>.</div>{% endif %}
+  {% if killed %}<div class="banner bad">Kill switch is on: the active pot fell too far from its peak. Review it on the <a href="/risk">Risk page</a>.</div>{% endif %}
+  {% if fresh.worst != 'ok' %}<div class="banner {{ 'bad' if fresh.worst == 'bad' }}"><b>Data may be out of date.</b>{% for lvl, text in fresh['items'] if lvl != 'ok' %} {{ text }}{% endfor %}</div>{% endif %}
+  {% if flash %}<div class="banner {{ flash[1] }}">{{ flash[0] }}</div>{% endif %}
+  {% block body %}{% endblock %}
+</main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

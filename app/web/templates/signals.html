@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Signals{% endblock %}
+{% block body %}
+<h1>Signals</h1>
+<p class="lead">The Quant Agent’s reading for every ticker{% if L.day %}, from prices up to {{ L.day }}{% endif %}. INVEST means an uptrend plus an entry setup; the Risk Manager and the news filter still have to agree before it becomes an idea.</p>
+<div class="card">
+  {% if rows %}
+  <div class="scroll"><table>
+    <tr><th>Ticker</th><th>Decision</th><th class="n">Score</th><th>Setup</th><th class="n">Close</th><th>Reasons</th></tr>
+    {% for r in rows %}
+    <tr><td><a href="/history?ticker={{ r.ticker }}">{{ r.ticker }}</a><div class="muted small">{{ r.name }}</div></td>
+      <td><span class="pill {{ r.decision|lower }}">{{ r.decision }}</span></td>
+      <td class="n">{{ '%.0f'|format(r.score) if r.score is not none else 'n/a' }}</td><td>{{ r.setup or '' }}</td>
+      <td class="n">{{ r.close|money }}</td>
+      <td>{% set why = r.reasons|loads %}{{ why[0] }}
+        <details><summary>All the numbers</summary><ul class="plain">{% for w in why[1:] %}<li>{{ w }}</li>{% endfor %}</ul></details></td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">No signals yet. Run the daily analysis from the Today page.</p>{% endif %}
+</div>
+{% endblock %}

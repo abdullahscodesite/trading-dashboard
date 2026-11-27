@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}News feed{% endblock %}
+{% block body %}
+<h1>News feed</h1>
+<p class="lead">News is a filter only: it can block an idea, never create one. Sentiment and importance come from word lists and rules, so treat them as a rough guide. Refreshed every minute while the US market is open (market news, what you hold, and the watchlist in turns) and every 15 minutes otherwise. The same story from several sources or tickers is shown once, tagged with every ticker it names. High-importance news on something you hold or watch triggers an immediate re-check. {% if refreshed %}Last refreshed {{ refreshed.at|age }} ({{ refreshed.at|when }} UTC).{% endif %}</p>
+<form class="filters" method="get" action="/news">
+  <label>Ticker <select name="ticker" onchange="this.form.submit()"><option value="">All</option>{% for t in tickers %}<option {{ 'selected' if t == ticker }}>{{ t }}</option>{% endfor %}</select></label>
+  <label>Importance <select name="importance" onchange="this.form.submit()"><option value="">All</option>{% for i in ('high', 'medium', 'low') %}<option {{ 'selected' if i == importance }}>{{ i }}</option>{% endfor %}</select></label>
+</form>
+<form method="post" action="/actions/run-news" style="margin-bottom:14px"><button class="quiet">Refresh news now</button></form>
+
+<div class="card">
+  <h2>Calendar: next 30 days</h2>
+  {% if events %}<ul class="plain">{% for e in events %}<li>{{ e.day }}: {{ e.title }}</li>{% endfor %}</ul>{% else %}<p class="muted">Nothing on the calendar yet. It fills in when the daily analysis runs.</p>{% endif %}
+</div>
+
+<div class="card">
+  {% if items %}
+  <div class="scroll"><table>
+    <tr><th>Age</th><th>Tickers</th><th>Importance</th><th>Type</th><th class="n">Sentiment</th><th>Headline</th></tr>
+    {% for n in items %}
+    <tr><td class="small" title="{{ n.at|when }} UTC">{{ n.at|age }}</td><td class="small">{{ n.tickers|tickers or n.ticker }}</td>
+      <td><span class="pill {{ 'bad' if n.importance == 'high' else 'medium' if n.importance == 'medium' else '' }}">{{ n.importance }}</span></td>
+      <td>{{ n.event_type }}</td><td class="n {{ 'up' if n.sentiment > 0.1 else 'down' if n.sentiment < -0.1 }}">{{ '%+.2f'|format(n.sentiment) }}</td>
+      <td><a href="{{ n.url }}" target="_blank" rel="noopener">{{ n.headline }}</a> <span class="muted small">{{ n.source }}</span></td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">No news stored yet. Press “Refresh news now”.</p>{% endif %}
+</div>
+{% endblock %}

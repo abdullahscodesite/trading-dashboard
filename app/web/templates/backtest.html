@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}Backtest report{% endblock %}
+{% macro row(name, s) %}<tr><td>{{ name }}</td><td class="n">{{ s.total_return|pct(1, 100) }}</td><td class="n">{{ s.annual_return|pct(1, 100) }}</td><td class="n">{{ s.max_drawdown|pct(1, 100) }}</td><td class="n">{{ '%.2f'|format(s.sharpe) }}</td><td class="n">{{ s.final_value|gbp(0) }}</td></tr>{% endmacro %}
+{% block body %}
+<h1>Backtest report</h1>
+{% if not r %}<div class="card"><p class="muted">No backtest has been run yet. Run <code>.venv\Scripts\python -m scripts.run_backtest</code>.</p></div>{% else %}
+{% set honest = r.versions.fixed_2017 %}{% set picked = r.versions.hand_picked %}
+<p class="lead">Walk-forward test from {{ r.period[0] }} to {{ r.period[1] }}, in pounds, after costs. Every six months the settings were re-chosen using only the two years before, then traded on the next six months.</p>
+
+<div class="card answer no">
+  <div class="big">The active trading has not earned its place</div>
+  {% set cash_line = r.benchmarks['85% core + 15% left in cash'].stats %}
+  <p>Trading in pounds, on a stock list that did not know the future, the active pot {{ 'made' if honest.active.stats.annual_return >= 0 else 'lost' }} {{ (honest.active.stats.annual_return|abs)|pct(1, 100) }} a year with a worst drop of {{ honest.active.stats.max_drawdown|pct(1, 100) }}, after the currency conversion fee on every buy and sale. The whole system returned {{ honest.system.stats.total_return|pct(0, 100) }} against {{ cash_line.total_return|pct(0, 100) }} for simply leaving that money in cash{% if honest.dollar_balance is defined %}. Held in dollars instead, the active pot would have made {{ honest.dollar_balance.active.stats.annual_return|pct(1, 100) }} a year{% endif %}.</p>
+</div>
+
+<div class="card">
+  <h2>Whole account ({{ r.pot|gbp(0) }} to start)</h2>
+  {{ chart }}
+  <div class="scroll"><table>
+    <tr><th></th><th class="n">Total return</th><th class="n">Per year</th><th class="n">Worst drop</th><th class="n">Sharpe</th><th class="n">Final value</th></tr>
+    {{ row('System: 85% core + 15% active (2017 stock list)', honest.system.stats) }}
+    {{ row('System: 85% core + 15% active (hand-picked list)', picked.system.stats) }}
+    {% for name, b in r.benchmarks.items() %}{{ row(name, b.stats) }}{% endfor %}
+  </table></div>
+  <p class="small muted">Core: half Vanguard S&amp;P 500 (VUSA), half Vanguard FTSE All-World (VWRL), London-listed, bought once. Lazy portfolio: the same two ETFs bought in 12 equal monthly instalments. Costs: {{ (r.costs.spread_and_slippage_per_side * 100)|pct(2) }} spread and slippage per buy or sell, plus a {{ (r.costs.currency_fee * 100)|pct(2) }} currency conversion fee.</p>
+</div>
+
+<div class="card">
+  <h2>The active pot on its own ({{ r.active_pot|gbp(0) }} to start)</h2>
+  {{ active_chart }}
+  <div class="scroll"><table>
+    <tr><th></th><th class="n">Total return</th><th class="n">Per year</th><th class="n">Worst drop</th><th class="n">Sharpe</th><th class="n">Final value</th></tr>
+    {{ row('2017 stock list, trading in pounds (how you trade)', honest.active.stats) }}
+    {% if honest.dollar_balance is defined %}{{ row('2017 stock list, if held in dollars instead', honest.dollar_balance.active.stats) }}{% endif %}
+    {{ row('Hand-picked list, trading in pounds (how you trade)', picked.active.stats) }}
+    {% if picked.dollar_balance is defined %}{{ row('Hand-picked list, if held in dollars instead', picked.dollar_balance.active.stats) }}{% endif %}
+  </table></div>
+  <p class="small muted">The hand-picked list was chosen knowing which companies did well, so it flatters the result. The 2017 list is the fairer test. Values are in pounds, so they also move with the pound/dollar rate.</p>
+</div>
+
+{% if honest.without_macro_filters is defined %}
+<div class="card">
+  <h2>What the currency costs you, and what the monetary policy filters changed (2017 stock list)</h2>
+  <div class="scroll"><table>
+    <tr><th></th><th class="n">Total return</th><th class="n">Per year</th><th class="n">Worst drop</th><th class="n">Sharpe</th><th class="n">Final value</th></tr>
+    {{ row('GBP balance, 0.75% conversion on each buy and sell (your account)', honest.active.stats) }}
+    {{ row('USD balance, converted once', honest.dollar_balance.active.stats) }}
+    {{ row('GBP, plus a $1 commission per buy and sell (check)', honest.with_1_dollar_commission.active.stats) }}
+    {{ row('GBP, without the monetary policy filters (before 19 Nov)', honest.without_macro_filters.GBP.active.stats) }}
+    {{ row('USD, without the monetary policy filters', honest.without_macro_filters.USD.active.stats) }}
+  </table></div>
+  {% set cost = honest.dollar_balance.active.stats.final_value - honest.active.stats.final_value %}
+  <p>Trading from a pound balance cost about <b>{{ cost|gbp(0) }}</b> over these years on an {{ r.active_pot|gbp(0) }} pot, compared with holding dollars. Per trade: {{ '%+.2f'|format(honest.trade_stats.expectancy_r) }}R in pounds against {{ '%+.2f'|format(honest.dollar_balance.trade_stats.expectancy_r) }}R in dollars.</p>
+  <p class="small muted">Monetary policy filters (added 19 Nov 2026, see the <a href="/day/backtest">day-trading backtest</a> page): no new swing buys while the Fed is raising rates or while inflation is speeding up. They are blocking {{ r.macro_filter_days_blocked_pct|pct(0) }} of days. They helped on this list in both halves of the period in both currencies, but on the hand-picked list they lowered the dollar result: treat the evidence as weak.</p>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>The trades</h2>
+  <div class="scroll"><table>
+    <tr><th></th><th class="n">2017 stock list</th><th class="n">Hand-picked list</th></tr>
+    {% for label, key, kind in [('Trades', 'trades', 'int'), ('Win rate', 'win_rate', 'pct'), ('Average win (share of the amount invested)', 'avg_win_pct', 'pct2'), ('Average loss (share of the amount invested)', 'avg_loss_pct', 'pct2'), ('Expectancy per trade, after costs', 'expectancy_pct', 'pct2'), ('Expectancy in R', 'expectancy_r', 'r'), ('Profit factor', 'profit_factor', 'r'), ('Average days held', 'avg_hold_days', 'r')] %}
+    <tr><td>{{ label }}</td>{% for v in (honest, picked) %}{% set x = v.trade_stats[key] %}<td class="n">{% if kind == 'int' %}{{ x }}{% elif kind == 'pct' %}{{ x|pct }}{% elif kind == 'pct2' %}{{ x|pct(2, 1, true) }}{% else %}{{ '%.2f'|format(x) if x is not none else 'n/a' }}{% endif %}</td>{% endfor %}</tr>
+    {% endfor %}
+    <tr><td>Kill switch tripped</td><td class="n">{{ honest.kill_switch_dates|join(', ') or 'never' }}</td><td class="n">{{ picked.kill_switch_dates|join(', ') or 'never' }}</td></tr>
+  </table></div>
+  <p class="small muted">Fewer than the 1,000 trades aimed for: the 60% invested limit turned away {{ honest.vetoes.get('Already at the 60% invested limit.', 0) }} signals on the 2017 list alone.</p>
+</div>
+
+<div class="card">
+  <h2>Monte Carlo (1,000 runs, 2017 stock list)</h2>
+  {% set m = honest.monte_carlo %}
+  <ul class="plain">
+    <li><b>Same trades, reshuffled order:</b> typical worst drop {{ m.reshuffle.median_drawdown|pct(1, 100) }}, bad case (1 in 20) {{ m.reshuffle.bad_case_drawdown|pct(1, 100) }}, worst {{ m.reshuffle.worst_drawdown|pct(1, 100) }}.</li>
+    <li><b>Trades resampled with repeats:</b> total return from {{ m.resample.poor_case_return|pct(1, 100) }} (poor case) to {{ m.resample.good_case_return|pct(1, 100) }} (good case), typically {{ m.resample.median_return|pct(1, 100) }}. {{ m.resample.chance_of_loss|pct(1) }} of runs ended in a loss.</li>
+  </ul>
+  <p class="small muted">These figures are on the active pot's trades and leave out pound/dollar moves. Real losses cluster in time, so reshuffling understates how bad a losing stretch can be.</p>
+</div>
+
+<div class="card">
+  <h2>Year by year</h2>
+  <div class="scroll"><table>
+    <tr><th>Year</th><th class="n">System (2017 list)</th>{% for name in r.benchmarks %}<th class="n">{{ name }}</th>{% endfor %}<th class="n">Active pot (2017 list)</th></tr>
+    {% for y, v in honest.system.yearly.items() %}<tr><td>{{ y }}</td><td class="n">{{ v|pct(1, 100, true) }}</td>{% for b in r.benchmarks.values() %}<td class="n">{{ b.yearly[y]|pct(1, 100, true) }}</td>{% endfor %}<td class="n">{{ honest.active.yearly[y]|pct(1, 100, true) }}</td></tr>{% endfor %}
+  </table></div>
+</div>
+
+<div class="card">
+  <h2>The locked-away final year</h2>
+  {% if hold %}
+  {% set h = hold.versions.fixed_2017 %}
+  <p>Tested once, on {{ hold.period[0] }} to {{ hold.period[1] }}. Nothing was tuned on this period.</p>
+  <div class="scroll"><table>
+    <tr><th></th><th class="n">Total return</th><th class="n">Per year</th><th class="n">Worst drop</th><th class="n">Sharpe</th><th class="n">Final value</th></tr>
+    {{ row('System (2017 stock list)', h.system.stats) }}{{ row('Active pot on its own', h.active.stats) }}
+    {% for name, b in hold.benchmarks.items() %}{{ row(name, b.stats) }}{% endfor %}
+  </table></div>
+  {% else %}<p>Not run yet. Everything from {{ holdout_start }} onwards is hidden from the backtest and will be tested once, when you say the rules are final.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>What this test does not cover</h2>
+  <ul class="plain">
+    <li>News sentiment. Old news cannot be replayed without hindsight, so only the earnings-date filter was tested.</li>
+    <li>The 2017 stock list was written from memory of the largest US companies at the time and has not been checked against a dataset.</li>
+    <li>The cost figures are estimates. Check them against eToro’s fee page.</li>
+    <li>Interest on idle cash, and taxes.</li>
+  </ul>
+</div>
+{% endif %}
+{% endblock %}

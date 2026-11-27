@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block body %}
+<h1>Settings</h1>
+<p class="lead">Each setting is explained in the <a href="/guide">Guide</a>. The defaults are the cautious choice.</p>
+
+<div class="card">
+  <h2>Pause all trading</h2>
+  <p>{% if paused %}New ideas are <b>paused</b>. Nothing new will be suggested.{% else %}Ideas are on. Pausing stops every new idea at once; open positions are not touched.{% endif %}</p>
+  <form method="post" action="/actions/pause"><button class="huge {{ 'quiet' if paused else 'danger' }}">{{ 'Resume ideas' if paused else 'PAUSE ALL TRADING' }}</button></form>
+</div>
+
+<div class="card">
+  <h2>Money and limits</h2>
+  <form method="post" action="/settings">
+    <div class="fields">
+      <label>Core share (%) <input name="core_pct" value="{{ '%g'|format(s.core_pct * 100) }}"><span class="hint">Long-term index ETFs. The rest is the active pot. Default 85.</span></label>
+      <label>Real-life pot size (£) <input name="real_pot_size" value="{{ '%g'|format(s.real_pot_size) if s.real_pot_size }}" placeholder="empty = demo balance"><span class="hint">Sizes demo trades as if for this amount.</span></label>
+      <label>Risk per trade (%) <input name="risk_per_trade" value="{{ '%g'|format(s.risk_per_trade * 100) }}"><span class="hint">Of the active pot. Default 1.</span></label>
+      <label>Most in one stock (%) <input name="max_position" value="{{ '%g'|format(s.max_position * 100) }}"><span class="hint">Default 10.</span></label>
+      <label>Most invested at once (%) <input name="max_invested" value="{{ '%g'|format(s.max_invested * 100) }}"><span class="hint">Default 60.</span></label>
+      <label>Daily loss limit (%) <input name="daily_loss_limit" value="{{ '%g'|format(s.daily_loss_limit * 100) }}"><span class="hint">Default 2.</span></label>
+      <label>Kill switch (% below peak) <input name="kill_switch_drawdown" value="{{ '%g'|format(s.kill_switch_drawdown * 100) }}"><span class="hint">Default 10.</span></label>
+      <label>Skip earnings within (trading days) <input name="earnings_skip_days" value="{{ s.earnings_skip_days }}"><span class="hint">Default 2.</span></label>
+      <label>News refresh (minutes) <input name="news_refresh_minutes" value="{{ s.news_refresh_minutes }}"><span class="hint">While the US market is open. Default 1 (every 15 minutes outside market hours).</span></label>
+      <label>Currency <select name="fx_mode"><option value="per_trade" {{ 'selected' if s.fx_mode == 'per_trade' }}>I trade in pounds (conversion fee on every US trade)</option><option value="once" {{ 'selected' if s.fx_mode == 'once' }}>I hold dollars (converted once)</option></select></label>
+    </div>
+    <label>Watchlist (tickers, separated by commas) <textarea name="watchlist" rows="3">{{ s.watchlist|join(', ') }}</textarea></label>
+    <label>Day-trading watchlist (up to 20 tickers) <textarea name="day_watchlist" rows="2">{{ s.day_watchlist|join(', ') }}</textarea><span class="hint">Scanned every minute while the US market is open. Large, liquid stocks and ETFs only.</span></label>
+    <label>Fed decision days (YYYY-MM-DD, separated by commas) <input name="fed_days" value="{{ s.fed_days|join(', ') }}"><span class="hint">Add next year’s dates when the Federal Reserve publishes them.</span></label>
+    <label><input type="checkbox" name="alerts_enabled" {{ 'checked' if s.alerts_enabled }}> Send WhatsApp messages: buy plans and day-trade alerts that pass every rule, sell reminders, position reviews, the kill switch and the accuracy report. Quiet hours 22:00–07:00 UK, at most 5 a day (urgent sell reminders still go).</label>
+    <button>Save settings</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Connections</h2>
+  <div class="scroll"><table>
+    <tr><th>Item in .env</th><th>Status</th><th>Used for</th></tr>
+    {% for k, used in [('FINNHUB_API_KEY', 'News and the earnings calendar'), ('FRED_API_KEY', 'Fed funds rate, yield curve, inflation, GDP, and the CPI/jobs/GDP release calendar'), ('ALPHAVANTAGE_API_KEY', 'Not used at the moment (its news feed is a paid feature)'), ('CALLMEBOT_PHONE', 'WhatsApp: your number'), ('CALLMEBOT_APIKEY', 'WhatsApp: your CallMeBot key')] %}
+    <tr><td><code>{{ k }}</code></td><td><span class="pill {{ 'good' if env[k] else 'wait' }}">{{ 'set' if env[k] else 'not set' }}</span></td><td>{{ used }}</td></tr>{% endfor %}
+  </table></div>
+  <p class="small muted">Keys are read from the <code>.env</code> file and are never shown here, logged or sent in a message.</p>
+  <form class="inline" method="post" action="/actions/test-alert"><button class="quiet">Send a test WhatsApp message</button></form>
+</div>
+
+<div class="card">
+  <h2>Data</h2>
+  <ul class="plain">
+    <li>Prices: {% if refresh.last_price_refresh %}refreshed {{ refresh.last_price_refresh.at|when }} UTC, latest day {{ refresh.last_price_refresh.latest_day }}{% else %}never refreshed{% endif %}</li>
+    <li>News: {% if refresh.last_news_refresh %}refreshed {{ refresh.last_news_refresh.at|when }} UTC ({{ refresh.last_news_refresh.added }} new, {{ refresh.last_news_refresh.errors }} errors){% else %}never refreshed{% endif %}</li>
+    <li>Daily analysis: {% if refresh.last_daily_run %}last run for {{ refresh.last_daily_run.day }}{% else %}never run{% endif %}</li>
+  </ul>
+  <form class="inline" method="post" action="/actions/run-daily"><button class="quiet">Run the analysis now</button></form>
+  <form class="inline" method="post" action="/actions/run-news"><button class="quiet">Refresh news now</button></form>
+</div>
+
+<div class="card" id="status">
+  <h2>System status</h2>
+  <ul class="plain">
+    <li>Scheduler heartbeat: {% if heartbeat %}{{ heartbeat|age }} ({{ heartbeat|when }} UTC){% else %}none yet{% endif %}. It ticks every minute.</li>
+    <li>Runs in the background through Windows Task Scheduler (task "Trading dashboard"): it starts when you log in, a check every 5 minutes starts it again if it stopped, and it wakes the laptop at 14:25 UK on weekdays before the US open. The laptop must be plugged in and not shut down.</li>
+  </ul>
+  <h3>Downtime (latest 10)</h3>
+  {% if downtime %}<div class="scroll"><table class="compact"><tr><th>From (UTC)</th><th>To</th><th class="n">Minutes</th><th>Likely cause</th></tr>
+  {% for d in downtime %}<tr><td class="small">{{ d.start|when }}</td><td class="small">{{ d.end|when }}</td><td class="n">{{ '%.0f'|format(d.minutes) }}</td><td class="small">{{ d.cause }}</td></tr>{% endfor %}</table></div>
+  {% else %}<p class="muted">None recorded.</p>{% endif %}
+</div>
+
+<div class="card" id="models">
+  <h2>Model versions</h2>
+  <p class="small">Retrained every 4 trading days on a rolling window, never on the held-out data. A new version is only switched on if it is clearly better after costs on data neither version has seen. Every version is kept. {% if last_retrain %}Last retraining: {{ last_retrain.day }}.{% endif %}</p>
+  {% for bot in ('swing', 'daytrade') %}
+  <h3>{{ 'Swing trading' if bot == 'swing' else 'Day trading' }}{% if active[bot] %}: using {{ active[bot].version }}{% endif %}</h3>
+  {% if versions[bot] %}<div class="scroll"><table class="compact"><tr><th>Version</th><th>Created</th><th>Settings</th><th>Note</th></tr>
+  {% for v in versions[bot]|reverse %}<tr><td>{{ v.version }}{% if active[bot] and v.version == active[bot].version %} <span class="pill good">in use</span>{% endif %}</td><td class="small">{{ v.created[:16] }}</td>
+    <td class="small">{% if v.params %}stop {{ v.params.stop_mult }} ATR, target {{ v.params.reward_to_risk }}x, hold {{ v.params.max_hold }}d, {{ v.params.setups }}{% elif v.config %}{{ v.config.setup }}, {{ v.config.stop_mode }} stop, {{ v.config.r }}R{{ ', trades' if v.trade else ', tracks only' }}{% endif %}</td><td class="small">{{ v.note }}</td></tr>{% endfor %}
+  </table></div>
+  {% if versions[bot]|length > 1 %}<form class="inline" method="post" action="/actions/rollback"><input type="hidden" name="bot" value="{{ bot }}"><button class="quiet">Roll back to the previous version</button></form>{% endif %}
+  {% else %}<p class="muted">No versions yet.</p>{% endif %}
+  {% endfor %}
+  <form class="inline" method="post" action="/actions/retrain"><button class="quiet">Retrain now</button></form>
+</div>
+
+<div class="card" id="paused">
+  <h2>Paused alerts</h2>
+  {% if s.paused_setups or s.paused_bots %}<ul class="plain">
+  {% for x in s.paused_setups %}<li>Setup {{ x }} <form class="inline" method="post" action="/actions/unpause"><input type="hidden" name="item" value="{{ x }}"><button class="quiet">Switch back on</button></form></li>{% endfor %}
+  {% for x in s.paused_bots %}<li>Bot {{ x }} <form class="inline" method="post" action="/actions/unpause"><input type="hidden" name="item" value="bot:{{ x }}"><button class="quiet">Switch back on</button></form></li>{% endfor %}
+  </ul>{% else %}<p class="muted">Nothing paused. Setups and bots are paused automatically when their live accuracy falls clearly below their backtest.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Cash balance</h2>
+  <form method="post" action="/actions/cash">
+    <div class="fields"><label>Cash on eToro (£) <input name="cash" value="{{ '%.2f'|format(L.account.cash) }}"></label></div>
+    <label><input type="checkbox" name="reset_start"> Also make this the starting balance (use when starting over)</label>
+    <button class="quiet">Update cash</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Change password</h2>
+  <form method="post" action="/actions/password">
+    <div class="fields"><label>Current password <input type="password" name="current" required></label><label>New password <input type="password" name="new" required></label></div>
+    <button class="quiet">Change password</button>
+  </form>
+</div>
+{% endblock %}

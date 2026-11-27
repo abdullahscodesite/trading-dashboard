@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Strategy{% endblock %}
+{% block body %}
+<h1>The strategy</h1>
+<p class="lead">Every rule here is checked by code; nothing is a judgement call. The dashboard only advises: you place and close every trade yourself on your eToro demo account.</p>
+
+<div class="card">
+  <h2>In one paragraph</h2>
+  <p>Keep {{ L.limits.core_pct|pct(0, 100) }} of the money in two index funds and leave it alone. With the other {{ (1 - L.limits.core_pct)|pct(0, 100) }}, the active pot, buy strong US shares only when the whole market is healthy and the share itself is in an uptrend and {{ 'breaking out to a new high on heavy trading' if params.setups == 'breakout' else 'turning up after a dip' if params.setups == 'pullback' else 'breaking out or turning up after a dip' }}. Buy a small, fixed-risk amount in pounds at the next US open. Protect every trade with a stop-loss {{ params.stop_mult }} ATR below the price and a take-profit {{ params.reward_to_risk }} times further above. Sell when either is hit, or after {{ params.max_hold }} trading days, whichever comes first. Then wait for the next signal.</p>
+</div>
+
+<div class="card">
+  <h2>When to buy</h2>
+  <ol class="plain">
+    <li><b>The Today page says “Yes”.</b> It is decided each weekday evening after the US market closes ({{ close_time }} your time), using that day’s closing prices.</li>
+    <li><b>Buy on the next US trading day, just after the market opens at {{ open_time }} your time.</b> The backtest bought at the opening price, so that is the price these rules were tested on.</li>
+    <li><b>Only inside the entry zone.</b> Each idea gives a price range. If the price is outside it when you look, skip the idea. Buying higher means more risk for the same reward.</li>
+    <li><b>Within the first half-hour.</b> If you can’t buy by then, skip it. The next idea will come.</li>
+    <li><b>Exactly the amount shown.</b> It is sized so that a stop-out costs about {{ L.limits.risk_per_trade|pct(1, 100) }} of the active pot.</li>
+  </ol>
+  <h3>Everything that must be true before an idea appears</h3>
+  <ol class="plain">
+    <li><b>The whole market is healthy:</b> the S&amp;P 500 is above its 200-day average and the market is not “stressed”.</li>
+    <li><b>The share is in an uptrend:</b> its price is above its 200-day average and its 50-day average is above the 200-day.</li>
+    <li><b>There is an entry setup:</b> {% if params.setups == 'breakout' %}a breakout, meaning a new 55-day high on volume at least 1.2 times normal. (Pullback setups are switched off at the moment because they tested worse over the last two years.){% elif params.setups == 'pullback' %}a pullback, meaning RSI dipped below 45 and the price then closed above the previous day’s high.{% else %}a breakout (a new 55-day high on volume at least 1.2 times normal) or a pullback (RSI dipped below 45, then a close above the previous day’s high).{% endif %}</li>
+    <li><b>The score is at least 60 out of 100.</b></li>
+    <li><b>No news block:</b> no earnings report within {{ L.limits.earnings_skip_days }} trading days, no Fed decision or major data release today or tomorrow, no important bad news in the last 48 hours.</li>
+    <li><b>The Risk Manager approves the size</b> (limits below).</li>
+  </ol>
+</div>
+
+<div class="card">
+  <h2>When to sell</h2>
+  <p>Every active trade ends in one of these ways, whichever happens first. The first three are the rules the backtest tested.</p>
+  <div class="scroll"><table>
+    <tr><th>What happens</th><th>What you do</th></tr>
+    <tr><td><b>Price falls to the stop-loss</b> ({{ params.stop_mult }} ATR below the price you paid)</td><td>Nothing. eToro sells it automatically. This is a planned loss of about {{ L.limits.risk_per_trade|pct(1, 100) }} of the active pot.</td></tr>
+    <tr><td><b>Price rises to the take-profit</b> ({{ params.reward_to_risk }} times the stop distance above)</td><td>Nothing. eToro sells it automatically.</td></tr>
+    <tr><td><b>{{ params.max_hold }} trading days pass</b> with neither hit (the sell-by date)</td><td>Sell it by hand on that day, before the US close ({{ close_time }} your time). The Today page shows the date and says SELL on the day.</td></tr>
+    <tr><td><b>The Today page says SELL</b> for another reason (the trend turned down, or the price passed a level and eToro did not act)</td><td>Sell it that day. This is an extra safety rule, not part of the backtest.</td></tr>
+  </table></div>
+  <p class="small muted" style="margin-top:8px">Do not move the stop-loss further away, and do not sell early just because a trade is losing or winning. In the backtest the rules only worked as a set.</p>
+</div>
+
+<div class="card">
+  <h2>What to expect</h2>
+  {% if honest %}
+  <p>In the walk-forward backtest on a stock list that did not know the future ({{ honest.trades }} trades):</p>
+  <ul class="plain">
+    <li><b>Fewer than half of trades win:</b> {{ honest.win_rate|pct(0) }}. Losing streaks of five or more are normal.</li>
+    <li><b>Wins are bigger than losses:</b> on average {{ honest.avg_win_pct|pct(1, 1, true) }} against {{ honest.avg_loss_pct|pct(1) }} of the amount invested.</li>
+    <li><b>A typical trade lasts about {{ '%.0f'|format(honest.avg_hold_days) }} trading days.</b></li>
+    <li><b>The edge is thin:</b> about {{ honest.expectancy_pct|pct(2, 1, true) }} per trade after costs ({{ '%.2f'|format(honest.expectancy_r) }}R). Over nine years the active pot did not beat simply holding index funds. See the Backtest report.</li>
+  </ul>
+  {% else %}<p class="muted">Run the backtest to see what the strategy did in the past.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>How the money is split</h2>
+  <ul class="plain">
+    <li><b>{{ L.limits.core_pct|pct(0, 100) }} core:</b> long-term index ETFs, bought and left alone. Not traded on signals.</li>
+    <li><b>{{ (1 - L.limits.core_pct)|pct(0, 100) }} active pot ({{ L.limits.active_pot|gbp(0) }}):</b> the only money used for short-term trades. Every limit below is a share of this pot.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>The Risk Manager’s limits</h2>
+  <div class="scroll"><table>
+    <tr><th>Rule</th><th>Limit</th><th class="n">At today’s pot size</th></tr>
+    <tr><td>Most you can lose on one trade if the stop is hit</td><td>{{ L.limits.risk_per_trade|pct(1, 100) }} of the active pot</td><td class="n">{{ (L.limits.active_pot * L.limits.risk_per_trade)|gbp(0) }}</td></tr>
+    <tr><td>Most in one stock</td><td>{{ L.limits.max_position|pct(0, 100) }}</td><td class="n">{{ (L.limits.active_pot * L.limits.max_position)|gbp(0) }}</td></tr>
+    <tr><td>Most invested at once</td><td>{{ L.limits.max_invested|pct(0, 100) }}; the rest stays in cash</td><td class="n">{{ (L.limits.active_pot * L.limits.max_invested)|gbp(0) }}</td></tr>
+    <tr><td>Choppy market</td><td>Position sizes are halved</td><td class="n"></td></tr>
+    <tr><td>Daily loss limit</td><td>After a {{ L.limits.daily_loss_limit|pct(0, 100) }} one-day loss, no new ideas until the next day</td><td class="n"></td></tr>
+    <tr><td>Kill switch</td><td>If the active pot falls {{ L.limits.kill_switch_drawdown|pct(0, 100) }} from its peak, ideas stop until you switch them back on</td><td class="n"></td></tr>
+    <tr><td>Leverage and CFDs</td><td>Never. Real shares only.</td><td class="n"></td></tr>
+  </table></div>
+</div>
+
+<div class="card">
+  <h2>Do not invest when</h2>
+  <ul class="plain">
+    <li>The Today page says No. The reason is always shown.</li>
+    <li>The price is outside the entry zone when you come to buy.</li>
+    <li>You cannot set the stop-loss and take-profit in the same order.</li>
+    <li>A stock simply “looks cheap” after a fall. See the examples below.</li>
+  </ul>
+</div>
+
+<div class="card">
+  <h2>Real examples: not every dip is a buying chance</h2>
+  {% if ordinary %}<p>Across the watchlist since 2014, 20 trading days after a big one-day dip the price was higher
+  {% for b in base if b.type == 'dip' %}{{ b.pct_up_20|pct(0) }}{% endfor %} of the time. After any ordinary day it was higher {{ ordinary.pct_up|pct(0) }} of the time. A dip on its own tells you almost nothing, which is why the strategy needs an uptrend and a setup as well.</p>{% endif %}
+  {% if examples.recovered or examples.kept_falling %}
+  <div class="scroll"><table>
+    <tr><th>Date</th><th>Ticker</th><th class="n">Fall that day</th><th class="n">20 days later</th><th class="n">60 days later</th><th>Outcome</th></tr>
+    {% for e in examples.recovered %}<tr><td>{{ e.date[:10] }}</td><td><a href="/history?ticker={{ e.symbol }}&span=all&event={{ e.date[:10] }}#event">{{ e.symbol }}</a></td><td class="n down">{{ e.day_return|pct(1, 100) }}</td><td class="n">{{ e.fwd_20|pct(1, 100, true) }}</td><td class="n up">{{ e.fwd_60|pct(1, 100, true) }}</td><td>Recovered: a buying chance in hindsight</td></tr>{% endfor %}
+    {% for e in examples.kept_falling %}<tr><td>{{ e.date[:10] }}</td><td><a href="/history?ticker={{ e.symbol }}&span=all&event={{ e.date[:10] }}#event">{{ e.symbol }}</a></td><td class="n down">{{ e.day_return|pct(1, 100) }}</td><td class="n">{{ e.fwd_20|pct(1, 100, true) }}</td><td class="n down">{{ e.fwd_60|pct(1, 100, true) }}</td><td>Kept falling: a warning</td></tr>{% endfor %}
+  </table></div>
+  {% else %}<p class="muted">Examples appear once the backtest has been run.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Examples from your own trades</h2>
+  {% if best %}
+  <ul class="plain">
+    <li>Best: {{ best.symbol }}, opened {{ best.opened[:10] if best.opened }}, profit {{ best.net_profit|gbp }} ({{ best.return_pct|pct(1, 1, true) }}).</li>
+    <li>Worst: {{ worst.symbol }}, opened {{ worst.opened[:10] if worst.opened }}, profit {{ worst.net_profit|gbp }} ({{ worst.return_pct|pct(1, 1, true) }}).</li>
+  </ul>
+  {% else %}<p class="muted">You have not recorded any closed trades yet. They will appear here.</p>{% endif %}
+</div>
+{% endblock %}

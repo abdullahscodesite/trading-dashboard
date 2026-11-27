@@ -1,0 +1,11 @@
+.env
+.venv/
+data/
+*.db
+secret.key
+__pycache__/
+*.pyc
+.pytest_cache/
+.vscode/
+uploads/*
+!uploads/templates/

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Day trading{% endblock %}
+{% block body %}
+<h1>Day trading: today's setup</h1>
+<p class="lead">Is today a day to day-trade, or a day to stay out? This combines the market regime, today's monetary policy events and what the backtest found. {{ t.today }} (New York date).</p>
+
+<div class="card answer {{ 'no' if t.stay else 'yes' }}">
+  <div class="big">{{ t.verdict }}</div>
+  {% if t.stay %}<p>Why stay out:</p><ul class="plain">{% for r in t.stay %}<li>{{ r }}</li>{% endfor %}</ul>
+  {% else %}<p>No reason to stay out. Only trade the alerts that pass every rule below.</p>{% endif %}
+  {% if t.notes %}<p style="margin-top:10px">Also today:</p><ul class="plain">{% for r in t.notes %}<li>{{ r }}</li>{% endfor %}</ul>{% endif %}
+</div>
+
+<div class="grid">
+  <div class="tile"><div class="k">Market regime</div><div class="v">{{ t.state.regime_name or 'n/a' }}</div><div class="s">{{ t.state.description or '' }}</div></div>
+  <div class="tile"><div class="k">High-risk events today</div><div class="v">{{ t.events|selectattr('risk', 'equalto', 'high')|list|length }}</div><div class="s"><a href="/day/calendar">Economic calendar</a></div></div>
+  <div class="tile"><div class="k">Day-trading model</div><div class="v">{{ t.model.version or 'none' }}</div><div class="s">{{ 'trades' if t.model.trade else 'tracks signals only, never alerts' }}</div></div>
+  <div class="tile"><div class="k">Last watchlist scan</div><div class="v">{{ (watch.at|when)[11:] if watch.at else 'never' }}</div><div class="s">UTC, every minute while the US market is open</div></div>
+</div>
+
+<div class="card">
+  <h2>Your day-trading rules</h2>
+  <ul class="plain">
+    <li>Risk at most <b>{{ (rules.risk_per_trade * 100)|pct(1) }}</b> of the active pot per trade (position size = that risk / the distance to the stop, capped at {{ (rules.max_position * 100)|pct(0) }} of the pot).</li>
+    <li>At most <b>{{ rules.max_trades }}</b> day trades a day. Stop for the day after <b>{{ rules.max_losses }}</b> losses or a <b>{{ (rules.day_loss * 100)|pct(1) }}</b> loss.</li>
+    <li>No entries after 15:30 New York time; <b>sell everything by 15:50</b>, before the US close. No entries from 30 minutes before to 5 minutes after a Fed, BoE, CPI or jobs release.</li>
+    <li>Real shares only, no leverage, buys only (shorting on eToro is a CFD).</li>
+    <li>An alert is only sent when the setup made money after costs in the backtest, the confidence passes the backtest threshold, the Risk Manager approves and no high-risk event is due within 30 minutes.</li>
+  </ul>
+</div>
+
+{% if t.model.config %}
+<div class="card">
+  <h2>The setting being tracked</h2>
+  <p>{{ t.model.config.setup }} setup, {{ t.model.config.stop_mode }} stop, target {{ t.model.config.r }}R{% if t.model.config.rvol_min %}, relative volume at least {{ t.model.config.rvol_min }}{% endif %}{% if t.model.config.gap_min %}, gap up at least {{ (t.model.config.gap_min * 100)|pct(1) }}{% endif %}{% if t.model.config.above_pmh %}, above the pre-market high{% endif %}, on {{ t.model.interval }} bars. Chosen by the walk-forward test; retrained every 4 trading days (<a href="/settings#models">versions</a>).</p>
+  <p class="small muted">{{ t.model.note }}</p>
+</div>
+{% endif %}
+{% endblock %}

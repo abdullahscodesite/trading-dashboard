@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Trades{% endblock %}
+{% block body %}
+<h1>Trades</h1>
+<p class="lead">The system never places orders. Place the trade on your eToro demo account, then record it here so the limits, the dashboard and the Pattern Agent stay accurate.</p>
+
+<div class="card">
+  <h2>Open positions</h2>
+  {% if positions %}
+  <div class="scroll"><table>
+    <tr><th>Ticker</th><th>Pot</th><th>Opened</th><th class="n">Units</th><th class="n">Entry</th><th class="n">Now</th><th class="n">Profit (£)</th><th class="n">Stop / target</th><th>Sell by</th><th>Close it</th></tr>
+    {% for p in positions %}
+    <tr><td>{{ p.symbol }}</td><td>{{ p.pot }}</td><td>{{ p.opened[:10] if p.opened }}</td><td class="n">{{ '%.3f'|format(p.units) }}</td>
+      <td class="n">{{ p.open_rate|money(p.sign) }}</td><td class="n">{{ p.price|money(p.sign) }}</td>
+      <td class="n {{ 'up' if p.pnl and p.pnl > 0 else 'down' if p.pnl and p.pnl < 0 }}">{{ p.pnl|gbp }}</td>
+      <td class="n">{{ p.stop_loss|money(p.sign) }} / {{ p.take_profit|money(p.sign) }}</td>
+      <td>{{ p.sell_by or '' }}</td>
+      <td><form method="post" action="/trades/close" style="display:flex;gap:6px">
+        <input type="hidden" name="position_id" value="{{ p.id }}">
+        <input name="price" placeholder="Exit price" required style="width:100px">
+        <input name="closed" type="date" value="{{ today }}" style="width:140px">
+        <button class="quiet">Close</button></form></td></tr>
+    {% if p.reason %}<tr><td></td><td colspan="9" class="small muted">Reason: {{ p.reason }}</td></tr>{% endif %}
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">No open positions.</p>{% endif %}
+</div>
+
+<div class="card" id="record">
+  <h2>Record a trade you placed{% if pre %}: {{ pre.ticker }} idea from {{ pre.day }}{% endif %}</h2>
+  {% if pre %}<p class="small muted">Filled in from the idea. Change the units and price to what you actually got on eToro.
+    Leave the stop-loss and take-profit empty and they are set from the price you paid: {{ '%.1f'|format(pre.stop_dist / pre.ref_price * 100) }}% below and {{ '%.1f'|format(pre.target_dist / pre.ref_price * 100) }}% above.</p>{% endif %}
+  <form method="post" action="/trades/open">
+    <input type="hidden" name="idea_id" value="{{ pre.id if pre }}">
+    <input type="hidden" name="setup" value="{{ pre.setup if pre }}">
+    <div class="fields">
+      <label>Ticker <input name="symbol" value="{{ pre.ticker if pre }}" required><span class="hint">Core ETFs: {% for t, n in core.items() %}{{ t }}{{ ', ' if not loop.last }}{% endfor %}</span></label>
+      <label>Units (shares) <input name="units" value="{{ '%.4f'|format(pre.units) if pre }}" required></label>
+      <label>Price paid <input name="price" value="{{ '%.2f'|format(pre.ref_price) if pre }}" required><span class="hint">The share price eToro showed: dollars for US shares, pounds for London ETFs</span></label>
+      <label>Stop-loss <input name="stop" placeholder="{{ 'automatic' if pre and pre.stop_dist }}"></label>
+      <label>Take-profit <input name="target" placeholder="{{ 'automatic' if pre and pre.target_dist }}"></label>
+      <label>Pot <select name="pot"><option value="active">Active (short-term trade)</option><option value="core">Core (long-term index ETF)</option></select></label>
+      <label>Date opened <input type="date" name="opened" value="{{ today }}"></label>
+    </div>
+    <label>Reason <textarea name="reason" rows="3">{{ pre.reason if pre }}</textarea></label>
+    <button>Record position</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>Closed trades</h2>
+  {% if exp.expectancy_warning %}<div class="banner">{{ exp.expectancy_warning }}</div>{% endif %}
+  {% if closed %}
+  <p>Expectancy after costs on active trades: {{ exp.expectancy|gbp }} per trade{% if exp.expectancy_r is not none %} ({{ '%.2f'|format(exp.expectancy_r) }}R){% endif %}.</p>
+  <div class="scroll"><table>
+    <tr><th>Ticker</th><th>Pot</th><th>Opened</th><th>Closed</th><th class="n">Entry</th><th class="n">Exit</th><th class="n">Stop / target</th><th class="n">Profit (£)</th><th>Reason</th></tr>
+    {% for t in closed %}
+    <tr><td>{{ t.symbol }}</td><td>{{ t.pot }}</td><td>{{ t.opened[:10] if t.opened }}</td><td>{{ t.closed[:10] if t.closed }}</td>
+      <td class="n">{{ t.open_rate|money }}</td><td class="n">{{ t.close_rate|money }}</td><td class="n">{{ t.stop_loss|money }} / {{ t.take_profit|money }}</td>
+      <td class="n {{ 'up' if t.net_profit > 0 else 'down' if t.net_profit < 0 }}">{{ t.net_profit|gbp }} ({{ t.return_pct|pct(1, 1, true) }})</td>
+      <td class="small">{{ t.reason or '' }}</td></tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="muted">No closed trades recorded yet.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Import a trade history file</h2>
+  <p class="small muted">A CSV or Excel export of closed trades (the eToro account statement layout, or the template in <code>uploads\templates</code>). Imported trades join the list above.</p>
+  <form method="post" action="/trades/import" enctype="multipart/form-data"><input type="file" name="file" accept=".csv,.xlsx,.tsv,.txt" required style="max-width:340px"> <button class="quiet">Import</button></form>
+</div>
+{% endblock %}

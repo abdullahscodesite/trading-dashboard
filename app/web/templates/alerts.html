@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Alerts{% endblock %}
+{% block body %}
+<h1>Alerts</h1>
+<p class="lead">Every trade idea that reached the WhatsApp stage, whether it was sent or held back, and how it turned out (scored automatically after costs). Rules: confidence above the backtest threshold, positive expectancy after costs for that setup, Risk Manager approval, no high-risk event within 30 minutes. Quiet hours 22:00–07:00 UK, at most 5 messages a day. Advice only: you place every trade yourself.</p>
+
+<div class="grid">
+  <div class="tile"><div class="k">Ideas logged</div><div class="v">{{ summary.logged }}</div></div>
+  <div class="tile"><div class="k">Sent to WhatsApp</div><div class="v">{{ summary.sent }}</div></div>
+  <div class="tile"><div class="k">Scored so far</div><div class="v">{{ summary.scored }}</div><div class="s">{{ 'too few to trust (under 30)' if summary.scored < 30 }}</div></div>
+  <div class="tile"><div class="k">Win rate / average R</div><div class="v">{{ summary.win_rate|pct if summary.win_rate is not none else 'n/a' }}</div><div class="s">{{ ('%+.2fR a trade after costs'|format(summary.avg_r)) if summary.avg_r is not none else '' }}</div></div>
+</div>
+
+<div class="card">
+  <h2>Accuracy by setup type: live against backtest</h2>
+  <div class="scroll"><table>
+    <tr><th>Kind</th><th>Setup</th><th class="n">Live scored</th><th class="n">Live win rate</th><th class="n">Backtest win rate</th><th class="n">Backtest per trade</th><th class="n">Confidence needed</th><th>Status</th></tr>
+    {% for s in setups %}
+    <tr><td>{{ s.kind }}</td><td>{{ s.setup }}</td><td class="n">{{ s.n }}</td><td class="n">{{ s.live_win|pct if s.live_win is not none else 'n/a' }}</td>
+      <td class="n">{{ s.bt_win|pct if s.bt_win is not none else 'n/a' }}</td><td class="n">{{ ('%+.2fR'|format(s.bt_exp)) if s.bt_exp is not none else 'n/a' }}</td>
+      <td class="n">{{ '%.0f'|format(s.threshold) if s.threshold is not none else 'none works' }}</td>
+      <td>{% if s.paused %}<span class="pill bad">paused</span>{% elif s.bt_exp is none or s.bt_exp <= 0 %}<span class="pill wait">not alerted: loses after costs</span>{% else %}<span class="pill good">alerting</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No backtest numbers yet.</td></tr>{% endfor %}
+  </table></div>
+  <p class="small muted">A setup is switched off automatically once it has 10+ scored alerts and its live win rate is clearly below the backtest (a 1-in-20 test). Switch it back on in <a href="/settings#paused">Settings</a>.</p>
+</div>
+
+<div class="card">
+  <h2>Every alert</h2>
+  <form class="filters" method="get" action="/alerts"><label>Kind <select name="kind" onchange="this.form.submit()"><option value="">All</option>{% for k in ('swing', 'day') %}<option {{ 'selected' if k == kind }}>{{ k }}</option>{% endfor %}</select></label></form>
+  {% if rows %}<div class="scroll"><table>
+    <tr><th>When (UTC)</th><th>Kind</th><th>Ticker</th><th>Setup</th><th class="n">Entry</th><th class="n">Stop</th><th class="n">Target</th><th class="n">Size</th><th class="n">Confidence</th><th>WhatsApp</th><th>Result</th></tr>
+    {% for a in rows %}
+    <tr><td class="small">{{ a.at|when }}</td><td>{{ a.kind }}</td><td>{{ a.ticker }}</td><td>{{ a.setup }}</td><td class="n">{{ a.entry|money }}</td><td class="n">{{ a.stop|money }}</td><td class="n">{{ a.target|money }}</td>
+      <td class="n">{{ a.amount_gbp|gbp(0) }}<div class="small muted">{{ a.pct_of_pot|pct(1) if a.pct_of_pot is not none }}</div></td>
+      <td class="n">{{ '%.0f'|format(a.confidence) if a.confidence is not none else 'n/a' }}</td>
+      <td class="small">{% if a.sent %}<span class="pill good">sent</span>{% else %}<span class="pill wait">held back</span> {{ a.held_back }}{% endif %}</td>
+      <td>{% if a.result_r is not none %}<span class="{{ 'up' if a.result_r > 0 else 'down' }}">{{ '%+.2f'|format(a.result_r) }}R</span>{% else %}{{ a.status }}{% endif %}</td></tr>
+    {% endfor %}
+  </table></div>{% else %}<p class="muted">No alerts yet.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>WhatsApp outbox (latest 30)</h2>
+  {% if outbox %}<div class="scroll"><table class="compact"><tr><th>When (UTC)</th><th>Kind</th><th>Status</th><th>Detail</th><th>First line</th></tr>
+  {% for o in outbox %}<tr><td class="small">{{ o.at|when }}</td><td>{{ o.kind }}</td><td><span class="pill {{ 'good' if o.status == 'sent' else 'wait' if o.status == 'waiting' else 'bad' }}">{{ o.status }}</span></td><td class="small">{{ o.detail or '' }}</td><td class="small">{{ o.text.split('\n')[0][:90] }}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="muted">Nothing sent yet.</p>{% endif %}
+</div>
+{% endblock %}

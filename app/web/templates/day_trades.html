@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}My day trades{% endblock %}
+{% block body %}
+<h1>My day trades</h1>
+<p class="lead">Record each day trade after you close it on eToro. Profit in pounds, as eToro shows it after its conversion.</p>
+
+<div class="grid">
+  <div class="tile"><div class="k">Day trades</div><div class="v">{{ st.n }}</div><div class="s">{{ 'too few to trust (under 30)' if st.n < 30 else '' }}</div></div>
+  <div class="tile"><div class="k">Win rate</div><div class="v">{{ st.win_rate|pct if st.n else 'n/a' }}</div></div>
+  <div class="tile"><div class="k">Expectancy</div><div class="v">{{ st.expectancy|gbp if st.n else 'n/a' }}</div><div class="s">{{ ('%+.2fR'|format(st.expectancy_r)) if st.expectancy_r is not none else 'per trade' }}</div></div>
+  <div class="tile"><div class="k">Average hold</div><div class="v">{{ ('%.0f min'|format(st.avg_hold)) if st.avg_hold else 'n/a' }}</div></div>
+  <div class="tile"><div class="k">Best hour (UK)</div><div class="v">{{ ('%02d:00'|format(st.best_hour.hour)) if st.best_hour else 'n/a' }}</div><div class="s">{{ st.best_hour.avg|gbp if st.best_hour }}</div></div>
+  <div class="tile"><div class="k">Worst hour (UK)</div><div class="v">{{ ('%02d:00'|format(st.worst_hour.hour)) if st.worst_hour else 'n/a' }}</div><div class="s">{{ st.worst_hour.avg|gbp if st.worst_hour }}</div></div>
+</div>
+
+<div class="card">
+  <h2>Record a day trade</h2>
+  <form method="post" action="/day/trades">
+    <div class="fields">
+      <label>Ticker <input name="symbol" required></label>
+      <label>Bought at (UK time) <input type="datetime-local" name="opened" value="{{ now }}" required></label>
+      <label>Sold at (UK time) <input type="datetime-local" name="closed" value="{{ now }}" required></label>
+      <label>Buy price ($) <input name="open_rate" required></label>
+      <label>Sell price ($) <input name="close_rate" required></label>
+      <label>Amount (£) <input name="amount" required></label>
+      <label>Profit after costs (£) <input name="net_profit" required><span class="hint">Negative for a loss.</span></label>
+      <label>Stop-loss ($) <input name="stop"><span class="hint">Lets the page work out R.</span></label>
+      <label>Setup <input name="setup" placeholder="orb60, vwap, pmh"></label>
+    </div>
+    <button>Record</button>
+  </form>
+</div>
+
+<div class="card">
+  <h2>By hour you bought (UK time)</h2>
+  {% if st.by_hour %}<div class="scroll"><table class="compact"><tr><th>Hour</th><th class="n">Trades</th><th class="n">Win rate</th><th class="n">Average profit</th></tr>
+  {% for h in st.by_hour %}<tr><td>{{ '%02d:00'|format(h.hour) }}</td><td class="n">{{ h.n }}</td><td class="n">{{ h.win|pct }}</td><td class="n">{{ h.avg|gbp }}</td></tr>{% endfor %}</table></div>
+  {% else %}<p class="muted">No day trades recorded yet.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>All day trades</h2>
+  {% if rows %}<div class="scroll"><table><tr><th>Ticker</th><th>Bought</th><th>Sold</th><th class="n">Buy</th><th class="n">Sell</th><th class="n">Amount</th><th class="n">Profit</th></tr>
+  {% for r in rows %}<tr><td>{{ r.symbol }}</td><td class="small">{{ r.opened|when }}</td><td class="small">{{ r.closed|when }}</td><td class="n">{{ r.open_rate|money }}</td><td class="n">{{ r.close_rate|money }}</td><td class="n">{{ r.amount|gbp(0) }}</td><td class="n {{ 'up' if r.net_profit > 0 else 'down' }}">{{ r.net_profit|gbp }}</td></tr>{% endfor %}
+  </table></div>{% else %}<p class="muted">None yet.</p>{% endif %}
+</div>
+{% endblock %}
